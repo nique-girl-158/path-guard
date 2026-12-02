@@ -1,0 +1,8 @@
+# Path Guard settings.
+mode = "first"
+warn_missing = true
+drop_empty = true
+drop_relative = false
+prefix = "path-guard"
+show_removed = true
+ignore = ["/snap/bin", "/var/lib/flatpak/exports/bin"]

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# shellcheck source=../lib/path_guard.sh
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+repo_dir="$(cd -- "$script_dir/.." && pwd)"
+. "$repo_dir/lib/path_guard.sh"
+
+config="${PATH_GUARD_CONFIG:-$HOME/.path_guard.toml}"
+action="check"
+
+usage() {
+  cat <<'USAGE'
+Usage: path-guard [--check|--export] [--config FILE]
+
+  --check    show the cleaned PATH and any missing directories
+  --export   print a shell statement that applies the cleaned PATH
+  --config   read settings from FILE (default: $PATH_GUARD_CONFIG or ~/.path_guard.toml)
+USAGE
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --check) action="check"; shift ;;
+    --export) action="export"; shift ;;
+    --config) config="${2:-}"; shift 2 ;;
+    --help|-h) usage; exit 0 ;;
+    *) printf 'unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+if [ -n "$config" ] && [ -r "$config" ]; then
+  path_guard_load_config "$config"
+fi
+
+case "$action" in
+  check)
+    original="$PATH"
+    cleaned="$(path_guard_clean "$original")"
+    printf 'original entries: %s\n' "$(path_guard_count_entries "$original")"
+    printf 'clean entries:    %s\n' "$(path_guard_count_entries "$cleaned")"
+    printf 'cleaned path:\n%s\n' "$cleaned"
+    if [ "$PG_WARN_MISSING" = 1 ]; then
+      found=0
+      while IFS= read -r entry; do
+        [ -n "$entry" ] || continue
+        found=1
+        printf 'missing: %s\n' "$entry"
+      done < <(path_guard_missing "$cleaned")
+      [ "$found" -eq 1 ] || printf 'missing: none\n'
+    fi
+    ;;
+  export)
+    cleaned="$(path_guard_clean "$PATH")"
+    printf 'export PATH=%q\n' "$cleaned"
+    ;;
+esac
